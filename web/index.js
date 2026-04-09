@@ -36,6 +36,11 @@ async function _render(container) {
     container.innerHTML = `
         <div class="am-section">
             <h3>\u{1F511} Connection</h3>
+            <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px">
+                <input type="password" id="am-api-key" placeholder="Paste your AgentMail API key" style="flex:1;padding:8px 12px;background:#111118;border:1px solid #333;border-radius:6px;color:#ddd;font-size:0.85rem;font-family:monospace">
+                <button id="am-toggle-key" style="padding:8px 10px;background:#111118;border:1px solid #333;color:#888;border-radius:6px;cursor:pointer;font-size:0.85rem" title="Show/hide key">\u{1F441}</button>
+                <button id="am-save-key" style="padding:8px 16px;background:#4a9eff;border:none;color:#fff;border-radius:6px;cursor:pointer;font-size:0.85rem;font-weight:600;white-space:nowrap">\u{1F4BE} Save Key</button>
+            </div>
             <div id="am-status" class="am-status">Checking...</div>
         </div>
 
@@ -61,12 +66,72 @@ async function _render(container) {
         </div>
     `;
 
+    // Bind API key controls
+    const keyInput = container.querySelector('#am-api-key');
+    container.querySelector('#am-toggle-key').addEventListener('click', () => {
+        keyInput.type = keyInput.type === 'password' ? 'text' : 'password';
+    });
+    container.querySelector('#am-save-key').addEventListener('click', () => _saveApiKey(container));
+
     // Bind create button
     container.querySelector('#am-create-btn').addEventListener('click', () => _createInbox(container));
 
-    // Load status and inboxes
+    // Load current API key (masked) and status
+    _loadCurrentKey(container);
     _loadStatus(container);
     _loadInboxes(container);
+}
+
+
+async function _loadCurrentKey(container) {
+    const input = container.querySelector('#am-api-key');
+    if (!input) return;
+    try {
+        const resp = await fetch('/api/webui/plugins/agentmail/settings', { headers: { 'X-CSRF-Token': CSRF() } });
+        const data = await resp.json();
+        const key = (data.api_key || '').trim();
+        if (key) {
+            input.placeholder = `Key saved (\u2022\u2022\u2022${key.slice(-6)})`;
+        }
+    } catch (e) { /* ignore */ }
+}
+
+
+async function _saveApiKey(container) {
+    const input = container.querySelector('#am-api-key');
+    const btn = container.querySelector('#am-save-key');
+    const key = (input?.value || '').trim();
+
+    if (!key) {
+        alert('Please paste your API key first.');
+        return;
+    }
+
+    btn.disabled = true;
+    btn.textContent = 'Saving...';
+
+    try {
+        const resp = await fetch('/api/webui/plugins/agentmail/settings', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': CSRF() },
+            body: JSON.stringify({ api_key: key }),
+        });
+        const data = await resp.json();
+
+        if (data.error) {
+            alert('Save failed: ' + data.error);
+        } else {
+            input.value = '';
+            input.placeholder = `Key saved (\u2022\u2022\u2022${key.slice(-6)})`;
+            _loadStatus(container);
+            _loadInboxes(container);
+        }
+    } catch (e) {
+        alert('Save failed: ' + e);
+    } finally {
+        btn.disabled = false;
+        btn.textContent = '\u{1F4BE} Save Key';
+    }
 }
 
 
