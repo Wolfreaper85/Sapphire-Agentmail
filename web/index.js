@@ -42,10 +42,10 @@ async function _render(container) {
         <div class="am-section">
             <h3>\u{1F4EC} Inboxes</h3>
             <div id="am-inbox-list" class="am-inbox-list">Loading...</div>
-            <div class="am-create-row" id="am-create-row">
-                <input type="text" id="am-new-username" placeholder="username (e.g. lexi.sapphire)" class="am-input">
-                <input type="text" id="am-new-display" placeholder="Display Name (e.g. Lexi Sapphire)" class="am-input">
-                <button id="am-create-btn" class="am-btn am-btn-primary">\u{2795} Create Inbox</button>
+            <div class="am-create-row" id="am-create-row" style="display:flex;gap:8px;align-items:center;margin-top:10px">
+                <input type="text" id="am-new-username" placeholder="username (e.g. lexi.sapphire)" style="flex:1;padding:8px 12px;background:#111118;border:1px solid #333;border-radius:6px;color:#ddd;font-size:0.85rem">
+                <input type="text" id="am-new-display" placeholder="Display Name (e.g. Lexi Sapphire)" style="flex:1;padding:8px 12px;background:#111118;border:1px solid #333;border-radius:6px;color:#ddd;font-size:0.85rem">
+                <button id="am-create-btn" style="padding:8px 16px;background:#4a9eff;border:none;color:#fff;border-radius:6px;cursor:pointer;font-size:0.85rem;font-weight:600;white-space:nowrap">\u{2795} Create Inbox</button>
             </div>
         </div>
 
@@ -109,15 +109,15 @@ async function _loadInboxes(container) {
         }
 
         el.innerHTML = inboxes.map(ib => `
-            <div class="am-inbox-card${ib.is_default ? ' am-inbox-default' : ''}">
-                <div class="am-inbox-info">
-                    <span class="am-inbox-email">${esc(ib.email)}</span>
-                    ${ib.display_name ? `<span class="am-inbox-name">${esc(ib.display_name)}</span>` : ''}
-                    ${ib.is_default ? '<span class="am-inbox-badge">\u{2B50} DEFAULT</span>' : ''}
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:#0a0a12;border:1px solid #1a1a24;border-radius:8px;margin-bottom:6px${ib.is_default ? ';border-color:#4a9eff' : ''}">
+                <div style="display:flex;flex-direction:column;gap:2px">
+                    <span style="font-weight:600;color:#ddd;font-size:0.88rem">${esc(ib.email)}</span>
+                    ${ib.display_name ? `<span style="font-size:0.75rem;color:#888">${esc(ib.display_name)}</span>` : ''}
+                    ${ib.is_default ? '<span style="font-size:0.65rem;color:#4a9eff;font-weight:600">\u{2B50} DEFAULT</span>' : ''}
                 </div>
-                <div class="am-inbox-actions">
-                    ${!ib.is_default ? `<button class="am-btn am-btn-sm am-set-default" data-id="${esc(ib.inbox_id)}">Set Default</button>` : ''}
-                    <button class="am-btn am-btn-sm am-btn-danger am-delete-inbox" data-id="${esc(ib.inbox_id)}">Delete</button>
+                <div style="display:flex;gap:6px">
+                    ${!ib.is_default ? `<button class="am-set-default" data-id="${esc(ib.inbox_id)}" style="padding:4px 10px;background:#111118;border:1px solid #333;color:#4a9eff;border-radius:4px;cursor:pointer;font-size:0.75rem">Set Default</button>` : ''}
+                    <button class="am-delete-inbox" data-id="${esc(ib.inbox_id)}" style="padding:4px 10px;background:#111118;border:1px solid #333;color:#e55;border-radius:4px;cursor:pointer;font-size:0.75rem">Delete</button>
                 </div>
             </div>
         `).join('');
