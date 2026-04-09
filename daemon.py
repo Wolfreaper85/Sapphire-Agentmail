@@ -112,12 +112,19 @@ def _check_inboxes():
     for account in active_accounts:
         inbox_id = account.get("inbox", "").strip() if isinstance(account, dict) else ""
         if not inbox_id:
-            # Fall back to default inbox
+            # Fall back to default inbox (credentials store first, then plugin settings)
             try:
-                settings = _plugin_loader.get_plugin_settings("agentmail") or {}
-                inbox_id = (settings.get("default_inbox_id") or "").strip()
+                from core.credentials_manager import credentials
+                entry = credentials._credentials.get('services', {}).get('agentmail', {})
+                inbox_id = (entry.get('default_inbox_id') or "").strip()
             except Exception:
-                continue
+                pass
+            if not inbox_id:
+                try:
+                    settings = _plugin_loader.get_plugin_settings("agentmail") or {}
+                    inbox_id = (settings.get("default_inbox_id") or "").strip()
+                except Exception:
+                    continue
         if not inbox_id:
             continue
 

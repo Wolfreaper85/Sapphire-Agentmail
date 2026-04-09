@@ -181,7 +181,15 @@ def _get_api_key():
 
 
 def _get_default_inbox_id():
-    """Get the default inbox UUID."""
+    """Get the default inbox UUID from credentials store, fallback to plugin settings."""
+    try:
+        from core.credentials_manager import credentials
+        entry = credentials._credentials.get('services', {}).get('agentmail', {})
+        inbox_id = (entry.get('default_inbox_id') or "").strip()
+        if inbox_id:
+            return inbox_id
+    except Exception:
+        pass
     return (_get_settings().get("default_inbox_id") or "").strip()
 
 

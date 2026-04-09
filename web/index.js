@@ -191,10 +191,10 @@ async function _loadInboxes(container) {
             btn.addEventListener('click', async () => {
                 const id = btn.dataset.id;
                 try {
-                    await fetch('/api/webui/plugins/agentmail/settings', {
-                        method: 'PUT',
+                    await fetch(`${API}/default-inbox`, {
+                        method: 'POST',
                         headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': CSRF() },
-                        body: JSON.stringify({ default_inbox_id: id }),
+                        body: JSON.stringify({ inbox_id: id }),
                     });
                     _loadInboxes(container);
                     _loadStatus(container);

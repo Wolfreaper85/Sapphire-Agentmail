@@ -45,6 +45,7 @@
       {"method": "DELETE","path": "/api/plugin/agentmail/inboxes/{inbox_id}", "handler": "routes.api:delete_inbox"},
       {"method": "GET",  "path": "/api/plugin/agentmail/status",      "handler": "routes.api:status"},
       {"method": "POST", "path": "/api/plugin/agentmail/apikey",      "handler": "routes.api:save_api_key"},
+      {"method": "POST", "path": "/api/plugin/agentmail/default-inbox", "handler": "routes.api:set_default_inbox"},
       {"method": "GET",  "path": "/api/plugin/agentmail/apikey",      "handler": "routes.api:get_api_key_status"}
     ],
     "settings": [
