@@ -329,7 +329,7 @@ def _get_inbox(count=15, unread_only=False):
         ts = msg.get("timestamp", "")[:16].replace("T", " ")
         msg_id = msg.get("message_id", "?")
 
-        lines.append(f"  [{msg_id[:8]}] {ts} \u2014 {display}")
+        lines.append(f"  [ID: {msg_id}] {ts} \u2014 {display}")
         lines.append(f"    Subject: {subject}")
         if preview:
             lines.append(f"    Preview: {preview}")
@@ -495,7 +495,7 @@ def _search_threads(count=10):
         lines.append(f"    From: {sender_str}")
         if preview:
             lines.append(f"    Preview: {preview}")
-        lines.append(f"    Thread ID: {tid[:8]}  |  Last Message: {last_id[:8] if last_id else '?'}")
+        lines.append(f"    Thread ID: {tid}  |  Last Message ID: {last_id if last_id else '?'}")
         lines.append("")
 
     return "\n".join(lines), True
