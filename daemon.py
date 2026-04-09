@@ -1,0 +1,226 @@
+# AgentMail daemon — polls for new emails via REST API
+"""
+Background polling daemon for AgentMail inboxes.
+Checks for new messages and emits events for the scheduler/automation system.
+"""
+
+import json
+import time
+import logging
+import threading
+import requests as http_requests
+
+logger = logging.getLogger(__name__)
+
+API_BASE = 'https://api.agentmail.to/v0'
+_REQUEST_TIMEOUT = 20
+
+_plugin_loader = None
+_poll_thread = None
+_stop_event = threading.Event()
+_poll_interval = 60
+_last_seen = {}  # inbox_id -> set of message_ids
+
+
+def start(plugin_loader, settings):
+    """Called by plugin_loader on load."""
+    global _plugin_loader, _poll_thread, _poll_interval
+
+    _plugin_loader = plugin_loader
+    _poll_interval = max(30, settings.get("poll_interval", 60))
+    _stop_event.clear()
+
+    _poll_thread = threading.Thread(target=_poll_loop, daemon=True, name="agentmail-daemon")
+    _poll_thread.start()
+
+    # Register reply handler for auto-reply feature
+    try:
+        plugin_loader.register_reply_handler("agentmail", _reply_handler)
+    except Exception as e:
+        logger.warning(f"[AGENTMAIL] Could not register reply handler: {e}")
+
+    logger.info(f"[AGENTMAIL] Daemon started (poll every {_poll_interval}s)")
+
+
+def stop():
+    """Called by plugin_loader on unload."""
+    _stop_event.set()
+    if _poll_thread and _poll_thread.is_alive():
+        _poll_thread.join(timeout=5)
+    logger.info("[AGENTMAIL] Daemon stopped")
+
+
+def _poll_loop():
+    """Main polling loop — checks inboxes for new messages."""
+    # Boot delay — let the system settle
+    for _ in range(10):
+        if _stop_event.is_set():
+            return
+        time.sleep(1)
+
+    while not _stop_event.is_set():
+        try:
+            _check_inboxes()
+        except Exception as e:
+            logger.error(f"[AGENTMAIL] Poll error: {e}", exc_info=True)
+
+        # Sleep in 1-second increments so stop is responsive
+        for _ in range(_poll_interval):
+            if _stop_event.is_set():
+                return
+            time.sleep(1)
+
+
+def _get_api_key():
+    """Get the API key from plugin settings."""
+    try:
+        settings = _plugin_loader.get_plugin_settings("agentmail") or {}
+        return (settings.get("api_key") or "").strip()
+    except Exception:
+        return ""
+
+
+def _check_inboxes():
+    """Check all monitored inboxes for new messages."""
+    api_key = _get_api_key()
+    if not api_key:
+        return
+
+    # Get which inboxes have active daemon tasks
+    try:
+        active_accounts = _plugin_loader.active_daemon_accounts("agentmail_message")
+    except Exception:
+        active_accounts = []
+
+    if not active_accounts:
+        return
+
+    headers = {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json",
+    }
+
+    for account in active_accounts:
+        inbox_id = account.get("inbox", "").strip() if isinstance(account, dict) else ""
+        if not inbox_id:
+            # Fall back to default inbox
+            try:
+                settings = _plugin_loader.get_plugin_settings("agentmail") or {}
+                inbox_id = (settings.get("default_inbox_id") or "").strip()
+            except Exception:
+                continue
+        if not inbox_id:
+            continue
+
+        try:
+            _check_inbox(inbox_id, headers, account)
+        except Exception as e:
+            logger.error(f"[AGENTMAIL] Error checking inbox {inbox_id[:8]}: {e}")
+
+
+def _check_inbox(inbox_id, headers, account_config):
+    """Check a single inbox for new messages."""
+    try:
+        resp = http_requests.get(
+            f"{API_BASE}/inboxes/{inbox_id}/messages",
+            headers=headers,
+            params={"limit": 20},
+            timeout=_REQUEST_TIMEOUT,
+        )
+        if resp.status_code != 200:
+            logger.warning(f"[AGENTMAIL] Inbox check failed: {resp.status_code}")
+            return
+        data = resp.json()
+    except Exception as e:
+        logger.error(f"[AGENTMAIL] API request failed: {e}")
+        return
+
+    messages = data.get("messages", [])
+    current_ids = {m.get("message_id") for m in messages if m.get("message_id")}
+
+    # First run — snapshot without firing events
+    if inbox_id not in _last_seen:
+        _last_seen[inbox_id] = current_ids
+        logger.info(f"[AGENTMAIL] Initial snapshot for inbox {inbox_id[:8]}: {len(current_ids)} messages")
+        return
+
+    # Find new messages
+    new_ids = current_ids - _last_seen[inbox_id]
+    _last_seen[inbox_id] = current_ids
+
+    if not new_ids:
+        return
+
+    logger.info(f"[AGENTMAIL] {len(new_ids)} new message(s) in inbox {inbox_id[:8]}")
+
+    for msg in messages:
+        if msg.get("message_id") not in new_ids:
+            continue
+
+        sender = msg.get("from", {}) if isinstance(msg.get("from"), dict) else {}
+        from_addr = sender.get("address", str(msg.get("from", "unknown")))
+        from_name = sender.get("name", "")
+        subject = msg.get("subject", "(no subject)")
+        preview = (msg.get("preview") or "")[:200]
+
+        payload = {
+            "inbox": inbox_id,
+            "message_id": msg.get("message_id", ""),
+            "from_address": from_addr,
+            "from_name": from_name,
+            "subject": subject,
+            "subject_contains": subject,  # For filter matching
+            "snippet": preview,
+        }
+
+        try:
+            _plugin_loader.emit_daemon_event("agentmail_message", json.dumps(payload))
+            logger.info(f"[AGENTMAIL] Event emitted: {from_name or from_addr} — {subject[:50]}")
+        except Exception as e:
+            logger.error(f"[AGENTMAIL] Failed to emit event: {e}")
+
+
+def _reply_handler(trigger_config, ai_response, event_data):
+    """Handle auto-reply when AI responds to a daemon-triggered email."""
+    if not trigger_config.get("auto_reply"):
+        return
+
+    api_key = _get_api_key()
+    if not api_key:
+        return
+
+    try:
+        data = json.loads(event_data) if isinstance(event_data, str) else event_data
+    except Exception:
+        return
+
+    inbox_id = data.get("inbox", "")
+    message_id = data.get("message_id", "")
+    if not inbox_id or not message_id:
+        return
+
+    # Strip thinking tags from AI response
+    import re
+    clean = re.sub(r'<think>[\s\S]*?</think>\s*', '', ai_response or '').strip()
+    clean = re.sub(r'<\|channel>thought[\s\S]*?(?=<\|channel>|$)', '', clean).strip()
+    if not clean:
+        return
+
+    headers = {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json",
+    }
+
+    try:
+        resp = http_requests.post(
+            f"{API_BASE}/inboxes/{inbox_id}/messages/{message_id}/reply",
+            headers=headers,
+            json={"text": clean},
+            timeout=_REQUEST_TIMEOUT,
+        )
+        if resp.status_code in (200, 201):
+            logger.info(f"[AGENTMAIL] Auto-reply sent for message {message_id[:8]}")
+        else:
+            logger.warning(f"[AGENTMAIL] Auto-reply failed: {resp.status_code} {resp.text[:200]}")
+    except Exception as e:
+        logger.error(f"[AGENTMAIL] Auto-reply error: {e}")

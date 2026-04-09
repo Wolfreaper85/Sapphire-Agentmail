@@ -1,0 +1,72 @@
+{
+  "name": "agentmail",
+  "version": "1.0.0",
+  "description": "AgentMail — dedicated AI email for your personas via agentmail.to",
+  "author": "sapphire",
+  "icon": "\ud83d\udce8",
+  "url": "https://agentmail.to",
+  "priority": 50,
+  "capabilities": {
+    "tools": ["tools/agentmail_tool.py"],
+    "daemon": {
+      "entry": "daemon.py",
+      "event_sources": [{
+        "name": "agentmail_message",
+        "label": "New AgentMail",
+        "description": "New email received on an AgentMail inbox",
+        "filter_fields": [
+          {"key": "from_address", "label": "sender email"},
+          {"key": "from_name", "label": "sender name"},
+          {"key": "subject_contains", "label": "keyword in subject"},
+          {"key": "inbox", "label": "inbox name"}
+        ],
+        "task_fields": [
+          {
+            "key": "inbox",
+            "type": "select",
+            "label": "Inbox",
+            "required": true,
+            "dynamic": "/api/plugin/agentmail/inboxes",
+            "help": "Which AgentMail inbox this daemon monitors."
+          },
+          {
+            "key": "auto_reply",
+            "type": "boolean",
+            "label": "Auto-reply to sender",
+            "default": false,
+            "help": "When enabled, the AI's response is automatically sent as an email reply."
+          }
+        ]
+      }]
+    },
+    "routes": [
+      {"method": "GET",  "path": "/api/plugin/agentmail/inboxes",     "handler": "routes.api:list_inboxes"},
+      {"method": "POST", "path": "/api/plugin/agentmail/inboxes",     "handler": "routes.api:create_inbox"},
+      {"method": "DELETE","path": "/api/plugin/agentmail/inboxes/{inbox_id}", "handler": "routes.api:delete_inbox"},
+      {"method": "GET",  "path": "/api/plugin/agentmail/status",      "handler": "routes.api:status"}
+    ],
+    "settings": [
+      {
+        "key": "api_key",
+        "type": "password",
+        "label": "AgentMail API Key",
+        "default": "",
+        "help": "Your AgentMail API key (starts with am_). Get one at agentmail.to"
+      },
+      {
+        "key": "default_inbox_id",
+        "type": "text",
+        "label": "Default Inbox ID",
+        "default": "",
+        "help": "Inbox UUID to use when no specific inbox is selected. Set automatically when you create your first inbox."
+      },
+      {
+        "key": "poll_interval",
+        "type": "number",
+        "label": "Poll Interval (seconds)",
+        "default": 60,
+        "help": "How often to check for new emails. Minimum 30 seconds."
+      }
+    ]
+  }
+}
