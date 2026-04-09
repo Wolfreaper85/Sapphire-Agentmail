@@ -72,7 +72,16 @@ def _poll_loop():
 
 
 def _get_api_key():
-    """Get the API key from plugin settings."""
+    """Get the API key from secure credentials store, fallback to plugin settings."""
+    # Primary: credentials manager (AppData/Roaming/Sapphire/credentials.json)
+    try:
+        from core.credentials_manager import credentials
+        key = credentials.get_service_api_key("agentmail")
+        if key:
+            return key
+    except Exception:
+        pass
+    # Fallback: plugin settings (legacy)
     try:
         settings = _plugin_loader.get_plugin_settings("agentmail") or {}
         return (settings.get("api_key") or "").strip()

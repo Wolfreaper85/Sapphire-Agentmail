@@ -32,8 +32,43 @@ def _save_setting(key, value):
         logger.error(f"[AGENTMAIL] Failed to save setting {key}: {e}")
 
 
+def _get_api_key():
+    """Get API key from secure credentials store, falling back to plugin settings."""
+    # Primary: credentials manager (C:/Users/.../AppData/Roaming/Sapphire/)
+    try:
+        from core.credentials_manager import credentials
+        key = credentials.get_service_api_key("agentmail")
+        if key:
+            return key
+    except Exception:
+        pass
+    # Fallback: plugin settings (for migration)
+    return (_get_settings().get("api_key") or "").strip()
+
+
+def _set_api_key(key):
+    """Save API key to secure credentials store."""
+    try:
+        from core.credentials_manager import credentials
+        credentials.set_service_api_key("agentmail", key.strip())
+        # Clear from plugin settings if it was there (migration cleanup)
+        try:
+            settings = _get_settings()
+            if settings.get("api_key"):
+                settings["api_key"] = ""
+                from core.plugin_loader import plugin_loader
+                plugin_loader.save_plugin_settings("agentmail", settings)
+                logger.info("[AGENTMAIL] Migrated API key from plugin settings to credentials store")
+        except Exception:
+            pass
+        return True
+    except Exception as e:
+        logger.error(f"[AGENTMAIL] Failed to save API key to credentials: {e}")
+        return False
+
+
 def _headers():
-    key = (_get_settings().get("api_key") or "").strip()
+    key = _get_api_key()
     if not key:
         return None
     return {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
@@ -129,6 +164,27 @@ async def delete_inbox(**kwargs):
         return {"deleted": True}
     except Exception as e:
         return {"error": str(e)}
+
+
+async def save_api_key(**kwargs):
+    """POST /api/plugin/agentmail/apikey — save API key to secure credentials store."""
+    body = kwargs.get("body", {})
+    key = (body.get("api_key") or "").strip()
+    if not key:
+        return {"error": "API key is required"}
+
+    if _set_api_key(key):
+        return {"saved": True}
+    else:
+        return {"error": "Failed to save API key"}
+
+
+async def get_api_key_status(**kwargs):
+    """GET /api/plugin/agentmail/apikey — check if API key is set (returns masked hint, never the full key)."""
+    key = _get_api_key()
+    if key:
+        return {"has_key": True, "hint": f"\u2022\u2022\u2022{key[-6:]}"}
+    return {"has_key": False, "hint": ""}
 
 
 async def status(**kwargs):

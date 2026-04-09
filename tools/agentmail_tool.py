@@ -167,7 +167,16 @@ def _get_settings():
 
 
 def _get_api_key():
-    """Get the AgentMail API key from plugin settings."""
+    """Get the AgentMail API key from secure credentials store, fallback to plugin settings."""
+    # Primary: credentials manager (AppData/Roaming/Sapphire/credentials.json)
+    try:
+        from core.credentials_manager import credentials
+        key = credentials.get_service_api_key("agentmail")
+        if key:
+            return key
+    except Exception:
+        pass
+    # Fallback: plugin settings (legacy)
     return (_get_settings().get("api_key") or "").strip()
 
 

@@ -87,11 +87,10 @@ async function _loadCurrentKey(container) {
     const input = container.querySelector('#am-api-key');
     if (!input) return;
     try {
-        const resp = await fetch('/api/webui/plugins/agentmail/settings', { headers: { 'X-CSRF-Token': CSRF() } });
+        const resp = await fetch(`${API}/apikey`, { headers: { 'X-CSRF-Token': CSRF() } });
         const data = await resp.json();
-        const key = (data.api_key || '').trim();
-        if (key) {
-            input.placeholder = `Key saved (\u2022\u2022\u2022${key.slice(-6)})`;
+        if (data.has_key) {
+            input.placeholder = `Key saved (${data.hint})`;
         }
     } catch (e) { /* ignore */ }
 }
@@ -111,8 +110,8 @@ async function _saveApiKey(container) {
     btn.textContent = 'Saving...';
 
     try {
-        const resp = await fetch('/api/webui/plugins/agentmail/settings', {
-            method: 'PUT',
+        const resp = await fetch(`${API}/apikey`, {
+            method: 'POST',
             headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': CSRF() },
             body: JSON.stringify({ api_key: key }),
         });
