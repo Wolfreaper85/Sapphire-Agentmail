@@ -48,8 +48,8 @@ async function _render(container) {
             <h3>\u{1F4EC} Inboxes</h3>
             <div id="am-inbox-list" class="am-inbox-list">Loading...</div>
             <div class="am-create-row" id="am-create-row" style="display:flex;gap:8px;align-items:center;margin-top:10px">
-                <input type="text" id="am-new-username" placeholder="username (e.g. lexi.sapphire)" style="flex:1;padding:8px 12px;background:#111118;border:1px solid #333;border-radius:6px;color:#ddd;font-size:0.85rem">
-                <input type="text" id="am-new-display" placeholder="Display Name (e.g. Lexi Sapphire)" style="flex:1;padding:8px 12px;background:#111118;border:1px solid #333;border-radius:6px;color:#ddd;font-size:0.85rem">
+                <input type="text" id="am-new-username" placeholder="username (e.g. persona.sapphire)" style="flex:1;padding:8px 12px;background:#111118;border:1px solid #333;border-radius:6px;color:#ddd;font-size:0.85rem">
+                <input type="text" id="am-new-display" placeholder="Display Name (e.g. Persona Sapphire)" style="flex:1;padding:8px 12px;background:#111118;border:1px solid #333;border-radius:6px;color:#ddd;font-size:0.85rem">
                 <button id="am-create-btn" style="padding:8px 16px;background:#4a9eff;border:none;color:#fff;border-radius:6px;cursor:pointer;font-size:0.85rem;font-weight:600;white-space:nowrap">\u{2795} Create Inbox</button>
             </div>
         </div>
@@ -59,7 +59,7 @@ async function _render(container) {
             <ol class="am-steps">
                 <li>Sign up at <strong>agentmail.to</strong> and grab your API key</li>
                 <li>Enter the API key in Settings \u2192 AgentMail plugin settings</li>
-                <li>Create an inbox above (e.g. <code>lexi.sapphire@agentmail.to</code>)</li>
+                <li>Create an inbox above (e.g. <code>persona.sapphire@agentmail.to</code>)</li>
                 <li>Add <code>am_get_inbox</code>, <code>am_send_email</code>, etc. to your persona's toolset</li>
                 <li>Your agents can now send and receive email!</li>
             </ol>
