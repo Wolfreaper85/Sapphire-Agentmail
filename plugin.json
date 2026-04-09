@@ -40,13 +40,13 @@
       }]
     },
     "routes": [
-      {"method": "GET",  "path": "/api/plugin/agentmail/inboxes",     "handler": "routes/api.py:list_inboxes"},
-      {"method": "POST", "path": "/api/plugin/agentmail/inboxes",     "handler": "routes/api.py:create_inbox"},
-      {"method": "DELETE","path": "/api/plugin/agentmail/inboxes/{inbox_id}", "handler": "routes/api.py:delete_inbox"},
-      {"method": "GET",  "path": "/api/plugin/agentmail/status",      "handler": "routes/api.py:status"},
-      {"method": "POST", "path": "/api/plugin/agentmail/apikey",      "handler": "routes/api.py:save_api_key"},
-      {"method": "POST", "path": "/api/plugin/agentmail/default-inbox", "handler": "routes/api.py:set_default_inbox"},
-      {"method": "GET",  "path": "/api/plugin/agentmail/apikey",      "handler": "routes/api.py:get_api_key_status"}
+      {"method": "GET",    "path": "inboxes",              "handler": "routes/api.py:list_inboxes"},
+      {"method": "POST",   "path": "inboxes",              "handler": "routes/api.py:create_inbox"},
+      {"method": "DELETE",  "path": "inboxes/{inbox_id}",  "handler": "routes/api.py:delete_inbox"},
+      {"method": "GET",    "path": "status",               "handler": "routes/api.py:status"},
+      {"method": "POST",   "path": "apikey",               "handler": "routes/api.py:save_api_key"},
+      {"method": "POST",   "path": "default-inbox",        "handler": "routes/api.py:set_default_inbox"},
+      {"method": "GET",    "path": "apikey",               "handler": "routes/api.py:get_api_key_status"}
     ],
     "settings": [
       {
