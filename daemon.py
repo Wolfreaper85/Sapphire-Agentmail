@@ -227,30 +227,51 @@ def _check_inbox(inbox_id, headers, account_config):
             logger.error(f"[AGENTMAIL] Failed to emit event: {e}")
 
 
-def _reply_handler(trigger_config, ai_response, event_data):
-    """Handle auto-reply when AI responds to a daemon-triggered email."""
+def _reply_handler(task, event_data, response_text):
+    """Handle auto-reply when AI responds to a daemon-triggered email.
+
+    Called by the continuity scheduler after an event-triggered task completes.
+    Signature matches plugin_loader's contract: (task, event_data, response_text).
+
+    Args:
+        task: The full task dict (trigger_config lives at task['trigger_config'])
+        event_data: Dict payload emitted by the daemon (already JSON-decoded)
+        response_text: The LLM's final response text
+    """
+    trigger_config = task.get("trigger_config", {}) if isinstance(task, dict) else {}
     if not trigger_config.get("auto_reply"):
         return
 
     api_key = _get_api_key()
     if not api_key:
+        logger.warning("[AGENTMAIL] Auto-reply: no API key available")
         return
 
-    try:
-        data = json.loads(event_data) if isinstance(event_data, str) else event_data
-    except Exception:
-        return
+    # event_data may arrive as dict (normal path) or string (defensive)
+    if isinstance(event_data, str):
+        try:
+            data = json.loads(event_data)
+        except Exception:
+            logger.warning("[AGENTMAIL] Auto-reply: could not parse event_data")
+            return
+    else:
+        data = event_data or {}
 
     inbox_id = data.get("inbox", "")
     message_id = data.get("message_id", "")
     if not inbox_id or not message_id:
+        logger.warning(
+            f"[AGENTMAIL] Auto-reply: missing inbox/message_id "
+            f"(inbox={bool(inbox_id)}, message_id={bool(message_id)})"
+        )
         return
 
     # Strip thinking tags from AI response
     import re
-    clean = re.sub(r'<think>[\s\S]*?</think>\s*', '', ai_response or '').strip()
+    clean = re.sub(r'<think>[\s\S]*?</think>\s*', '', response_text or '').strip()
     clean = re.sub(r'<\|channel>thought[\s\S]*?(?=<\|channel>|$)', '', clean).strip()
     if not clean:
+        logger.warning("[AGENTMAIL] Auto-reply: empty response after stripping")
         return
 
     headers = {
