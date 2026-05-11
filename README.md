@@ -1,6 +1,6 @@
 # Sapphire AgentMail
 
-AI-native email for [Sapphire AI](https://github.com/Wolfreaper85) personas using [agentmail.to](https://agentmail.to). Gives each of your personas a dedicated email address with no ban risk, full inbox management, auto-reply support, and trigger-driven workflows that fire when new mail arrives.
+AI-native email for [Sapphire AI](https://gitlab.com/Wolfreaper85) personas using [agentmail.to](https://agentmail.to). Gives each of your personas a dedicated email address with no ban risk, full inbox management, auto-reply support, and trigger-driven workflows that fire when new mail arrives.
 
 Free tier: 3 inboxes, 3,000 emails/month. No SMTP setup, no IMAP, no app passwords — just an API key.
 
@@ -45,7 +45,7 @@ The reply gets sent in Lexi's voice via her configured persona prompt. The threa
 
 ## Requirements
 
-- [Sapphire AI](https://github.com/Wolfreaper85)
+- [Sapphire AI](https://gitlab.com/Wolfreaper85)
 - An [agentmail.to](https://agentmail.to) account (free tier works)
 - An LLM capable of tool calls for the persona that owns the inbox
 
@@ -125,4 +125,4 @@ MIT
 
 ## Author
 
-Built by [Wolfreaper85](https://github.com/Wolfreaper85) with help from Claude. AgentMail integration uses [agentmail.to](https://agentmail.to)'s public API.
+Built by [Wolfreaper85](https://gitlab.com/Wolfreaper85) with help from Claude. AgentMail integration uses [agentmail.to](https://agentmail.to)'s public API.
