@@ -19,6 +19,7 @@ _plugin_loader = None
 _poll_thread = None
 _stop_event = threading.Event()
 _poll_interval = 60
+_warned_unscoped = False
 _last_seen = {}  # inbox_id -> set of message_ids
 
 
@@ -89,52 +90,55 @@ def _get_api_key():
         return ""
 
 
+def _has_unscoped_tasks():
+    """An enabled task with no account can receive events from every inbox."""
+    global _warned_unscoped
+    for task in _plugin_loader.tasks_for_source("agentmail_message"):
+        config = task.get("trigger_config") or {}
+        filters = config.get("filter") or {}
+        account = config.get("account") or filters.get("account")
+        if isinstance(account, str) and account.strip():
+            continue
+        if not _warned_unscoped:
+            logger.warning(
+                "[AGENTMAIL] Polling paused. Select an Inbox on each enabled "
+                "New AgentMail trigger or disable triggers without an inbox."
+            )
+            _warned_unscoped = True
+        return True
+    _warned_unscoped = False
+    return False
+
+
 def _check_inboxes():
     """Check all monitored inboxes for new messages."""
     api_key = _get_api_key()
     if not api_key:
         return
 
-    # Get which inboxes have active daemon tasks
-    try:
-        active_accounts = _plugin_loader.active_daemon_accounts("agentmail_message")
-    except Exception:
-        active_accounts = []
-
-    if not active_accounts:
+    # Older tasks saved "inbox", which Sapphire does not use for routing.
+    if _has_unscoped_tasks():
         return
+
+    # Sapphire returns the distinct account IDs selected on enabled tasks.
+    active_accounts = _plugin_loader.active_daemon_accounts("agentmail_message")
 
     headers = {
         "Authorization": f"Bearer {api_key}",
         "Content-Type": "application/json",
     }
 
-    for account in active_accounts:
-        inbox_id = account.get("inbox", "").strip() if isinstance(account, dict) else ""
-        if not inbox_id:
-            # Fall back to default inbox (credentials store first, then plugin settings)
-            try:
-                from core.credentials_manager import credentials
-                entry = credentials._credentials.get('services', {}).get('agentmail', {})
-                inbox_id = (entry.get('default_inbox_id') or "").strip()
-            except Exception:
-                pass
-            if not inbox_id:
-                try:
-                    settings = _plugin_loader.get_plugin_settings("agentmail") or {}
-                    inbox_id = (settings.get("default_inbox_id") or "").strip()
-                except Exception:
-                    continue
-        if not inbox_id:
+    for inbox_id in active_accounts:
+        if not isinstance(inbox_id, str) or not inbox_id.strip():
             continue
 
         try:
-            _check_inbox(inbox_id, headers, account)
+            _check_inbox(inbox_id, headers)
         except Exception as e:
             logger.error(f"[AGENTMAIL] Error checking inbox {inbox_id[:8]}: {e}")
 
 
-def _check_inbox(inbox_id, headers, account_config):
+def _check_inbox(inbox_id, headers):
     """Check a single inbox for new messages."""
     try:
         resp = http_requests.get(
@@ -162,6 +166,10 @@ def _check_inbox(inbox_id, headers, account_config):
 
     # Find new messages
     new_ids = current_ids - _last_seen[inbox_id]
+    # A trigger may have been edited during the network request. Leave the
+    # snapshot intact so new mail can be processed once routing is safe.
+    if new_ids and _has_unscoped_tasks():
+        return
     _last_seen[inbox_id] = current_ids
 
     if not new_ids:
@@ -211,6 +219,7 @@ def _check_inbox(inbox_id, headers, account_config):
         preview = (msg.get("preview") or "")[:200]
 
         payload = {
+            "account": inbox_id,  # Sapphire routes events by account.
             "inbox": inbox_id,
             "message_id": msg.get("message_id", ""),
             "from_address": from_addr,

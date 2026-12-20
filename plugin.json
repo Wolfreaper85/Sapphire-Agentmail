@@ -22,7 +22,7 @@
         ],
         "task_fields": [
           {
-            "key": "inbox",
+            "key": "account",
             "type": "select",
             "label": "Inbox",
             "required": true,
