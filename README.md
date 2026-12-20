@@ -92,6 +92,14 @@ INCOMING EMAIL → AgentMail server
                              └─ Reply sent via agentmail_reply
 ```
 
+## Setting up or upgrading a daemon trigger
+
+In Schedule → Daemons, choose **New AgentMail**, select the **Inbox**, review the filters and auto-reply setting, and save. The first poll records a baseline. Send a test message from a different address after that poll to check delivery.
+
+Older triggers stored the selection in `trigger_config.inbox`. Sapphire routes by `trigger_config.account`. Before upgrading, note the intended inbox for each trigger and disable any triggers you cannot verify. After upgrading, reselect the inbox and save each old trigger. Check the selection again before enabling it. Saving again with the same inbox is safe.
+
+An enabled trigger without an account or account filter could receive messages from other inboxes. AgentMail pauses polling until you select its inbox or disable it. Polling resumes automatically on the next cycle. Check the mailbox directly for mail that arrived during the pause. The plugin leaves credentials, default inboxes and existing task files untouched on upgrade.
+
 ## Trigger filters
 
 The `agentmail_message` event source (registered with Sapphire's Schedule UI under Daemons) supports filtering:

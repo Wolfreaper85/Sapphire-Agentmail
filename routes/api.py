@@ -132,7 +132,19 @@ async def list_inboxes(**kwargs):
                 "is_default": ib.get("inbox_id") == default_id,
                 "created_at": ib.get("created_at", ""),
             })
-        return {"inboxes": inboxes}
+        # Settings reads inboxes. The daemon editor reads value/label options
+        # and must save the provider's ID even when the display address differs.
+        options = []
+        for inbox in inboxes:
+            if not inbox["inbox_id"]:
+                continue
+            address = inbox["email"] or inbox["inbox_id"]
+            name = inbox["display_name"]
+            options.append({
+                "value": inbox["inbox_id"],
+                "label": f"{name} <{address}>" if name else address,
+            })
+        return {"inboxes": inboxes, "options": options}
     except Exception as e:
         return {"inboxes": [], "error": str(e)}
 
